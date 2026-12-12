@@ -159,7 +159,8 @@ body.off .spin{animation:none;opacity:0}
     }catch(e){
       if(g!==gen) return;
       fails++;
-      console.log("Bağlantı hatası:", e.name, e.message);
+      var hint=location.protocol==="https:"
+       console.log("Bağlantı hatası:", e.name, e.message);
         ? "Sayfa HTTPS üzerinden açıldığı için tarayıcı HTTP isteğini engelliyor; dosyayı HTTP veya yerel dosya olarak açın."
         : e.name==="AbortError" ? "Zaman aşımı: kart yanıt vermedi (aynı Wi-Fi ağında mısınız?)."
         : "Bağlantı hatası: " + (e.message || e.name);
