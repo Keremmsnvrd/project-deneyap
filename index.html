@@ -157,7 +157,6 @@ body.off .spin{animation:none;opacity:0}
       hist.push({t:lastOk,v:d.airQuality}); if(hist.length>MAX) hist.shift();
       render(d); $("last").textContent="Son ölçüm: "+fmt(lastOk); draw();
     }catch(e){
-      console.log("Bağlantı hatası:", e.name, e.message);
       if(g!==gen) return;
       fails++;
       var hint=location.protocol==="https:"
