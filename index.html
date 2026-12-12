@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Hava Kalitesi İzleme – Deneyap Kart v2</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050a16">
+<style>
+:root{--bg:#050a16;--bg2:#0b1530;--card:#0e1b3a;--line:#1c2e5c;--tx:#e8eefc;--mut:#7f8fb5;--c:#22c55e;--glow:rgba(34,197,94,.35)}
+body.dikkat{--c:#f59e0b;--glow:rgba(245,158,11,.35)}
+body.acil{--c:#ef4444;--glow:rgba(239,68,68,.45)}
+body.off{--c:#5b6786;--glow:transparent}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:radial-gradient(120% 90% at 50% 0,var(--bg2),var(--bg) 60%,#000);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+#app{height:100dvh;display:flex;flex-direction:column;gap:clamp(6px,1.4vmin,14px);padding:max(env(safe-area-inset-top),10px) max(env(safe-area-inset-right),10px) max(env(safe-area-inset-bottom),10px) max(env(safe-area-inset-left),10px)}
+header{display:flex;align-items:center;gap:8px;justify-content:space-between;min-width:0}
+h1{font-size:clamp(14px,2.6vmin,20px);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr{display:flex;gap:8px;align-items:center;flex-shrink:0}
+.pill{display:flex;align-items:center;gap:6px;padding:6px 10px;border-radius:99px;background:var(--card);border:1px solid var(--line);font-size:12px;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:#5b6786}
+.pill.ok .dot{background:#22c55e;box-shadow:0 0 8px #22c55e}
+.pill.err{border-color:#ef4444;color:#fecaca}.pill.err .dot{background:#ef4444}
+button{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer}
+#alarm{display:none;align-items:center;justify-content:center;gap:10px;background:#b91c1c;border:2px solid #fca5a5;border-radius:14px;padding:clamp(8px,1.8vmin,16px);font-weight:800;font-size:clamp(15px,3.2vmin,26px);letter-spacing:.5px;text-align:center;animation:blink 1s infinite}
+body.alarm #alarm{display:flex}
+@keyframes blink{50%{background:#7f1d1d}}
+#err{display:none;background:#3b1219;border:1px solid #ef4444;border-radius:12px;padding:8px 12px;font-size:13px;line-height:1.35}
+body.off #err{display:block}
+main{flex:1;min-height:0;display:grid;gap:clamp(6px,1.4vmin,14px);grid-template-rows:minmax(0,1.25fr) auto minmax(0,.9fr)}
+@media (min-width:900px) and (min-aspect-ratio:5/4){main{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1.2fr) auto;}
+ #chartBox{grid-column:2;grid-row:1/3}}
+.box{background:linear-gradient(160deg,var(--card),#09132b);border:1px solid var(--line);border-radius:16px;min-height:0;min-width:0}
+#gaugeBox{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;position:relative;box-shadow:0 0 40px -10px var(--glow);transition:box-shadow .6s,border-color .6s;border-color:var(--c)}
+#gaugeWrap{position:relative;flex:1;min-height:0;aspect-ratio:1;max-width:100%}
+svg.g{width:100%;height:100%;display:block}
+.trk{stroke:#16244a}
+.bar{stroke:var(--c);stroke-linecap:round;transition:stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1),stroke .5s;filter:drop-shadow(0 0 6px var(--glow))}
+.spin{stroke:var(--c);opacity:.35;transform-origin:50% 50%;animation:rot 6s linear infinite}
+body.off .spin{animation:none;opacity:0}
+@keyframes rot{to{transform:rotate(360deg)}}
+#gc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#gv{font-size:clamp(40px,13vmin,110px);font-weight:750;line-height:1;font-variant-numeric:tabular-nums}
+#gs{margin-top:6px;font-size:clamp(12px,2.4vmin,20px);font-weight:700;color:var(--c);padding:3px 12px;border:1px solid var(--c);border-radius:99px}
+#gn{font-size:11px;color:var(--mut);margin-top:4px;text-align:center}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(5px,1.2vmin,10px)}
+.card{padding:clamp(6px,1.4vmin,12px);overflow:hidden}
+.card small{display:block;color:var(--mut);font-size:clamp(10px,1.7vmin,13px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card b{display:block;margin-top:2px;font-size:clamp(15px,3vmin,24px);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card.stale b{color:var(--mut)}
+#chartBox{display:flex;flex-direction:column;padding:8px 10px}
+#chartBox .t{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);padding-bottom:4px}
+#cv{flex:1;min-height:0;width:100%;display:block}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}
+#modal.open{display:flex}
+#modal .box{padding:16px;width:min(380px,100%);display:flex;flex-direction:column;gap:10px}
+#modal input{font:inherit;color:var(--tx);background:#050a16;border:1px solid var(--line);border-radius:10px;padding:10px;width:100%}
+#modal p{font-size:12px;color:var(--mut);line-height:1.4}
+.row{display:flex;gap:8px;justify-content:flex-end}
+</style>
+</head>
+<body class="off">
+<div id="app">
+  <header>
+    <h1>Hava Kalitesi İzleme · Deneyap Kart v2</h1>
+    <div class="hr">
+      <div class="pill" id="conn"><span class="dot"></span><span id="connT">Bağlanıyor…</span></div>
+      <button id="setBtn" aria-label="Ayarlar">⚙</button>
+    </div>
+  </header>
+  <div id="alarm">🚨 ACİL DURUM ALARMI AKTİF 🚨</div>
+  <div id="err"></div>
+  <main>
+    <section class="box" id="gaugeBox">
+      <div id="gaugeWrap">
+        <svg class="g" viewBox="0 0 220 220">
+          <circle class="spin" cx="110" cy="110" r="104" fill="none" stroke-width="2" stroke-dasharray="40 613"/>
+          <circle class="trk" cx="110" cy="110" r="90" fill="none" stroke-width="16"/>
+          <circle class="bar" id="bar" cx="110" cy="110" r="90" fill="none" stroke-width="16" transform="rotate(-90 110 110)" stroke-dasharray="565.49" stroke-dashoffset="565.49"/>
+        </svg>
+        <div id="gc"><div id="gv">--</div><div id="gs">BAĞLANTI YOK</div></div>
+      </div>
+      <div id="gn">Göreceli proje kalite skoru (gerçek AQI/ppm değildir)</div>
+    </section>
+    <section id="cards">
+      <div class="box card"><small>Hava kalitesi</small><b id="cQ">--</b></div>
+      <div class="box card"><small>Ham ADC</small><b id="cR">--</b></div>
+      <div class="box card"><small>Kalibrasyon ref.</small><b id="cF">--</b></div>
+      <div class="box card"><small>Sistem durumu</small><b id="cS">--</b></div>
+      <div class="box card"><small>Alarm</small><b id="cA">--</b></div>
+      <div class="box card"><small>Wi-Fi</small><b id="cW">--</b></div>
+    </section>
+    <section class="box" id="chartBox">
+      <div class="t"><span>Son 60 ölçüm · Hava kalitesi (%)</span><span id="last">Son ölçüm: –</span></div>
+      <canvas id="cv"></canvas>
+    </section>
+  </main>
+</div>
+
+<div id="modal">
+  <div class="box">
+    <b>Ayarlar</b>
+    <label style="font-size:13px">Deneyap Kart IP adresi</label>
+    <input id="ip" inputmode="decimal" placeholder="192.168.1.137" autocomplete="off">
+    <p>API: <span id="apiPrev"></span></p>
+    <div class="row"><button id="cancel">İptal</button><button id="save">Kaydet</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var DEFAULT_IP="192.168.1.137", INTERVAL=1000, TIMEOUT=2500, MAX=60, STALE_MS=4000;
+  var ip=DEFAULT_IP;
+  try{ip=localStorage.getItem("deneyapIp")||DEFAULT_IP}catch(e){}
+  var $=function(i){return document.getElementById(i)};
+  var hist=[], lastOk=null, fails=0, timer=null, gen=0, CIRC=2*Math.PI*90;
+  var url=function(){return "http://"+ip+"/api/data"};
+
+  function fmt(t){return new Date(t).toLocaleTimeString("tr-TR")}
+
+  function setOff(msg){
+    document.body.className="off";
+    $("conn").className="pill err"; $("connT").textContent="Bağlantı hatası";
+    $("err").innerHTML="⚠ Deneyap Kart'a ulaşılamıyor ("+url()+"). "+msg+
+      (lastOk?" Son başarılı ölçüm: <b>"+fmt(lastOk)+"</b>. Aşağıdaki değerler güncel DEĞİLDİR.":" Henüz hiç veri alınamadı.");
+    $("gv").textContent="--"; $("gs").textContent="BAĞLANTI YOK";
+    $("bar").style.strokeDashoffset=CIRC;
+    ["cQ","cR","cF","cS","cA","cW"].forEach(function(i){$(i).textContent="--"});
+  }
+
+  function render(d){
+    var st=String(d.status||"").toUpperCase();
+    var cls=st==="ACIL_DURUM"?"acil":st==="DIKKAT"?"dikkat":"";
+    document.body.className=cls+(d.alarm===true?" alarm":"");
+    $("conn").className="pill ok"; $("connT").textContent="Canlı";
+    var q=Math.max(0,Math.min(100,Number(d.airQuality)));
+    $("gv").textContent="%"+Math.round(q);
+    $("gs").textContent=st==="ACIL_DURUM"?"ACİL DURUM":st==="DIKKAT"?"DİKKAT":st==="NORMAL"?"NORMAL":st||"?";
+    $("bar").style.strokeDashoffset=CIRC*(1-q/100);
+    $("cQ").textContent="%"+Math.round(q);
+    $("cR").textContent=d.rawValue;
+    $("cF").textContent=d.reference;
+    $("cS").textContent=$("gs").textContent;
+    $("cA").textContent=d.alarm?"AKTİF":"Pasif";
+    $("cW").textContent=d.wifi?"Bağlı":"Bağlı değil";
+    $("err").textContent="";
+  }
+
+  async function poll(g){
+    var ctl=new AbortController(), to=setTimeout(function(){ctl.abort()},TIMEOUT);
+    try{
+      var r=await fetch(url(),{cache:"no-store",signal:ctl.signal});
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      var d=await r.json();
+      if(typeof d.airQuality!=="number"||typeof d.status!=="string") throw new Error("Beklenen JSON alanları yok");
+      if(g!==gen) return;
+      fails=0; lastOk=Date.now();
+      hist.push({t:lastOk,v:d.airQuality}); if(hist.length>MAX) hist.shift();
+      render(d); $("last").textContent="Son ölçüm: "+fmt(lastOk); draw();
+    }catch(e){
+      if(g!==gen) return;
+      fails++;
+      var hint=location.protocol==="https:"
+        ? "Sayfa HTTPS üzerinden açıldığı için tarayıcı HTTP isteğini engelliyor; dosyayı HTTP veya yerel dosya olarak açın."
+        : e.name==="AbortError" ? "Zaman aşımı: kart yanıt vermedi (aynı Wi-Fi ağında mısınız?)."
+        : "Bağlantı hatası: " + (e.message || e.name);
+      setOff(hint); draw();
+    }finally{
+      clearTimeout(to);
+      if(g===gen) timer=setTimeout(function(){poll(g)},INTERVAL);
+    }
+  }
+
+  function start(){gen++; clearTimeout(timer); poll(gen)}
+
+  /* Grafik */
+  var cv=$("cv"), ctx=cv.getContext("2d");
+  function draw(){
+    var dpr=window.devicePixelRatio||1, w=cv.clientWidth, h=cv.clientHeight;
+    if(!w||!h) return;
+    cv.width=w*dpr; cv.height=h*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,w,h);
+    var L=30,B=16,T=6,R=6,pw=w-L-R,ph=h-T-B;
+    ctx.font="10px system-ui"; ctx.fillStyle="#7f8fb5"; ctx.strokeStyle="#1c2e5c"; ctx.lineWidth=1;
+    [0,25,50,75,100].forEach(function(v){
+      var y=T+ph*(1-v/100); ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(w-R,y); ctx.stroke();
+      ctx.textAlign="right"; ctx.fillText(v,L-4,y+3);
+    });
+    if(hist.length<2){ctx.textAlign="center"; ctx.fillText("Veri bekleniyor…",w/2,h/2); return;}
+    var t0=hist[0].t, t1=hist[hist.length-1].t, span=Math.max(t1-t0,1000);
+    var col=getComputedStyle(document.body).getPropertyValue("--c").trim()||"#22c55e";
+    var X=function(t){return L+pw*(t-t0)/span}, Y=function(v){return T+ph*(1-Math.max(0,Math.min(100,v))/100)};
+    ctx.beginPath(); hist.forEach(function(p,i){i?ctx.lineTo(X(p.t),Y(p.v)):ctx.moveTo(X(p.t),Y(p.v))});
+    ctx.strokeStyle=col; ctx.lineWidth=2; ctx.lineJoin="round"; ctx.stroke();
+    ctx.lineTo(X(t1),T+ph); ctx.lineTo(X(t0),T+ph); ctx.closePath();
+    var gr=ctx.createLinearGradient(0,T,0,T+ph); gr.addColorStop(0,col+"55"); gr.addColorStop(1,col+"00");
+    ctx.fillStyle=gr; ctx.fill();
+    ctx.fillStyle="#7f8fb5"; ctx.textAlign="left"; ctx.fillText(fmt(t0),L,h-3);
+    ctx.textAlign="right"; ctx.fillText(fmt(t1),w-R,h-3);
+  }
+  window.addEventListener("resize",draw);
+
+  /* Ayarlar */
+  function prev(){$("apiPrev").textContent="http://"+($("ip").value.trim()||DEFAULT_IP)+"/api/data"}
+  $("setBtn").onclick=function(){$("ip").value=ip; prev(); $("modal").classList.add("open")};
+  $("cancel").onclick=function(){$("modal").classList.remove("open")};
+  $("ip").oninput=prev;
+  $("save").onclick=function(){
+    var v=$("ip").value.trim().replace(/^https?:\/\//,"").replace(/\/.*$/,"")||DEFAULT_IP;
+    ip=v; try{localStorage.setItem("deneyapIp",ip)}catch(e){}
+    hist=[]; lastOk=null; $("last").textContent="Son ölçüm: –";
+    $("modal").classList.remove("open"); start();
+  };
+
+  setOff("Bağlantı kuruluyor…"); $("connT").textContent="Bağlanıyor…"; $("conn").className="pill";
+  start();
+})();
+</script>
+</body>
+</html>
